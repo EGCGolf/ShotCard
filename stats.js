@@ -1,17 +1,30 @@
 import { all } from './db.js';
 import { esc, tee, points, strokes, shotLength } from './golf.js';
-import { tracked } from './shots.js';
+import { tracked, short as code } from './shots.js';
 import { picture } from './picture.js';
 const main = document.querySelector('main');
-let course = '', last = 0;
+let course = '', last = 0, tab = 'Putting';
+const TABS = { Putting: 'Putting', Scoring: 'Scoring', 'Tee shots (par 4 and 5)': 'Tee shots', Approaches: 'Approach', 'By distance': 'Approach', 'By lie': 'Approach', 'Short game': 'Short game', Clubs: 'Clubs', Rounds: 'Scoring', 'Best and worst holes': 'Scoring', 'By hole': 'Scoring' };
+const rings = items => `<div class="rings">${items.map(([k, a, f]) => {
+  const v = a.length ? Math.round(100 * a.filter(f).length / a.length) : 0;
+  return `<div><b style="--v:${v}">${a.length ? v + '%' : '–'}</b>${k}</div>`;
+}).join('')}</div>`;
 const sum = a => a.reduce((x, y) => x + y, 0);
 const avg = a => a.length ? (sum(a) / a.length).toFixed(1) : '–';
 const pct = (a, f) => a.length ? `${Math.round(100 * a.filter(f).length / a.length)}% (${a.filter(f).length}/${a.length})` : '–';
 const table = (title, head, rows) => rows.length ? `<h3>${title}</h3><div class="scroll"><table class="sc"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${
   rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
-const block = (title, rows) => `<h3>${title}</h3><div class="card">${rows.map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join('')}</div>`;
+const block = (title, rows, top = '') => `<h3>${title}</h3><div class="card">${top}${rows.map(([k, v]) => `<div class="stat">${k}<b>${v}</b>${
+  /^\d+%/.test(v) ? `<progress max="100" value="${parseInt(v)}"></progress>` : ''}</div>`).join('')}</div>`;
 const group = (a, key) => a.reduce((m, x) => ((m[key(x)] ||= []).push(x), m), {});
 const missed = (list, m) => pct(list, s => s.outcome.includes(m));
+
+function clubBars(every) {
+  const list = Object.entries(group(every, s => s.club)).map(([club, a]) => ({ club, a, yds: Number(avg(a.map(s => s.len).filter(x => x > 0))) || 0 })).sort((x, y) => y.yds - x.yds);
+  const max = Math.max(1, ...list.map(c => c.yds));
+  return list.length ? `<h3>Clubs</h3><div class="card">${list.map(c => `<div class="club"><b>${esc(code(c.club))}</b><div><i style="width:${Math.max(3, 100 * c.yds / max)}%"></i>${
+    c.yds ? Math.round(c.yds) + ' yds · ' : ''}${c.a.length} shots · ${pct(c.a, s => s.outcome.includes('Successful'))} successful</div></div>`).join('')}</div>` : '';
+}
 
 export async function stats() {
   let rounds = (await all('rounds')).sort((a, b) => b.date - a.date).filter(r => !course || r.course.name === course);
@@ -51,18 +64,18 @@ export async function stats() {
     <label class="half">Rounds<select id="l">${[0, 5, 10, 20].map(n => `<option value="${n}" ${n === last ? 'selected' : ''}>${n ? 'Last ' + n : 'All'}</option>`).join('')}</select></label></div>` +
     block('Putting', [['Putts per 18 holes', putted.length ? (18 * sum(putted.map(h => h.putts)) / putted.length).toFixed(1) : '–'], ['Putts per hole', avg(putted.map(h => h.putts))],
       ['One-putt or better', pct(putted, h => h.putts < 2)], ['Two-putt', pct(putted, h => h.putts === 2)], ['Three-putt or more', pct(putted, h => h.putts > 2)],
-      ...['Short', 'Long', 'Left', 'Right'].map(m => [`Missed putts ${m.toLowerCase()}`, pct(misses, p => p.miss.includes(m))])]) +
+      ...['Short', 'Long', 'Left', 'Right'].map(m => [`Missed putts ${m.toLowerCase()}`, pct(misses, p => p.miss.includes(m))])], rings([['One putt', putted, h => h.putts < 2], ['Two putts', putted, h => h.putts === 2], ['Three +', putted, h => h.putts > 2]])) +
     block('Scoring', [['Complete rounds', full.length], ['Average gross', avg(full.map(r => r.gross))], ['Average nett', avg(full.map(r => r.nett))], ['Average points', avg(full.map(r => r.pts))],
       ['Birdie or better', pct(scored, h => h.g < h.par)], ['Par', pct(scored, h => h.g === h.par)], ['Bogey', pct(scored, h => h.g === h.par + 1)], ['Double or worse', pct(scored, h => h.g > h.par + 1)],
       ...[3, 4, 5].map(n => [`Par ${n} average`, avg(scored.filter(h => h.par === n).map(h => h.g))])]) +
     block('Tee shots (par 4 and 5)', [['Fairways hit', pct(drives, s => s.end === 'Fairway')], ['Missed left', missed(drives, 'Missed left')], ['Missed right', missed(drives, 'Missed right')],
-      ['Average distance, yds', avg(drives.map(s => s.len).filter(x => x > 0))]]) + '<div class="pic" id="pf"></div>' +
+      ['Average distance, yds', avg(drives.map(s => s.len).filter(x => x > 0))]], rings([['Left', drives, s => s.outcome.includes('Missed left')], ['Fairway', drives, s => s.end === 'Fairway'], ['Right', drives, s => s.outcome.includes('Missed right')]])) + '<div class="pic" id="pf"></div>' +
     block('Approaches', [['Greens in regulation', pct(gir, hit)], ['On green from approach', pct(appr, onGreen)],
       ...['Missed left', 'Missed right', 'Short', 'Long'].map(m => [m, missed(appr, m)])]) + '<div class="pic" id="pg"></div>' +
     apprBy('By distance', s => band(s.toGo)) + apprBy('By lie', s => s.lie) +
     block('Short game', [['Scrambling', pct(noGir, h => h.g <= h.par)], ['Up and down', pct(short, x => x.h.putts < 2)], ['Sand saves', pct(sand, h => h.g <= h.par)],
       ['Chips finishing on green', pct(short.map(x => x.s), onGreen)]]) +
-    table('Clubs', ['Club', 'Shots', 'Avg yds', 'Successful'], Object.entries(group(every, s => s.club)).map(([k, a]) => [k, a.length, avg(a.map(s => s.len).filter(x => x > 0)), pct(a, s => s.outcome.includes('Successful'))])) +
+    clubBars(every) +
     table('Rounds', ['Date', 'Course', 'Gross', 'Points'], full.map(r => [new Date(r.date).toLocaleDateString('en-GB'), r.course, r.gross, r.pts])) +
     (ranked.length ? block('Best and worst holes', [['Best', esc(ranked[0][0])], ['Worst', esc(ranked.at(-1)[0])]]) : '') +
     table('By hole', ['Hole', 'Score', 'Points', 'Putts'], byHole);
@@ -72,6 +85,20 @@ export async function stats() {
     el.firstChild.onclick = null;
     el.firstChild.insertAdjacentHTML('beforeend', list.filter(s => s.pos?.view === view).map(s => `<circle cx="${+s.pos.x}" cy="${+s.pos.y}" r="5" fill="#d62828" stroke="#fff"/>`).join(''));
   }
+  const bar = document.createElement('div');
+  bar.className = 'tabs';
+  bar.innerHTML = [...new Set(Object.values(TABS))].map(t => `<button>${t}</button>`).join('');
+  main.firstElementChild.after(bar);
+  const showTab = () => {
+    let on;
+    for (const el of [...main.children].slice(2)) {
+      if (el.tagName === 'H3') on = TABS[el.textContent];
+      el.hidden = on !== tab;
+    }
+    for (const b of bar.children) b.className = b.textContent === tab ? 'on' : '';
+  };
+  bar.onclick = e => { if (e.target.tagName === 'BUTTON') { tab = e.target.textContent; showTab(); } };
+  showTab();
   main.querySelector('#c').onchange = e => { course = e.target.value; stats(); };
   main.querySelector('#l').onchange = e => { last = Number(e.target.value); stats(); };
 }

@@ -7,6 +7,7 @@ import { shortNames, teeName, esc, handicap, strokes, points, tee, totals } from
 const main = document.querySelector('main');
 const holes = [...Array(18).keys()];
 const order = r => holes.map(i => (i + r.start - 1) % 18);
+const mark = (g, par) => !g || g === par ? '' : g < par - 1 ? 'e' : g < par ? 'b' : g === par + 1 ? 'o' : 'd';
 const sum = a => a.reduce((x, y) => x + y, 0);
 export const roundLink = r => `<a class="card" href="#${r.status === 'done' ? 'card' : 'play'}/${r.id}">
   ${r.title ? `<strong>${esc(r.title)}</strong> · ` : ''}${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<b>${r.status === 'done'
@@ -60,7 +61,7 @@ export async function play(id, at) {
   const { k: mine } = await tracked(r);
   const draw = () => {
     const i = seq[n];
-    main.innerHTML = `<h2>Hole ${i + 1}</h2>` + r.players.map((p, k) => {
+    main.innerHTML = `<h2>Hole ${i + 1}</h2><div class="dots">${seq.map((h, j) => `<i class="${j === n ? 'now' : r.players.every(p => p.scores[h] !== null) ? 'done' : ''}"></i>`).join('')}</div>` + r.players.map((p, k) => {
       const t = tee(r.course, p.tee), s = strokes(p.ph, t.si[i]), g = p.scores[i];
       return `<div class="card"><span><b>${esc(shortNames(r.players)[k])}</b><br><small>Par ${t.par[i]} · ${t.yards[i]} yds · SI ${t.si[i]} · shots ${s}</small></span>
         <span>${totals(r.course, p, holes).pts} pts</span><div class="score">
@@ -96,7 +97,7 @@ export async function card(id) {
   const row = i => `<tr><th><a href="#play/${r.id}/${seq.indexOf(i)}">${i + 1}</a></th><td>${first.par[i]}</td><td>${first.si[i]}</td>${
     r.players.map(p => {
       const t = tee(r.course, p.tee), g = p.scores[i];
-      return `<td>${g === null ? '' : `${g || '–'} <sup>${points(g, t.par[i], strokes(p.ph, t.si[i]))}</sup>`}</td>`;
+      return `<td>${g === null ? '' : `<i class="s ${mark(g, t.par[i])}">${g || '–'}</i> <sup>${points(g, t.par[i], strokes(p.ph, t.si[i]))}</sup>`}</td>`;
     }).join('')}${team ? `<td><input type="number" step="any" data-h="${i}" aria-label="Team score hole ${i + 1}" value="${esc(team[i])}"></td>` : ''}</tr>`;
   main.innerHTML = `${r.title ? `<h2>${esc(r.title)}</h2>` : ''}<p>${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<br>${r.players.map((p, k) =>
     `${esc(names[k])}: ${teeName(p.tee)} tees, PH ${p.ph}${p.manual ? ' (manual)' : ''}`).join('<br>')}</p>

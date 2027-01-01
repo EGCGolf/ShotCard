@@ -11,6 +11,9 @@ const LOST = ['Water', 'Out of bounds'];
 const chips = (name, list, on = [], type = 'radio') => `<div class="chips">${list.map(v =>
   `<label><input type="${type}" name="${name}" value="${esc(v)}" ${[].concat(on).includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>`;
 
+export const short = c => c === 'Driver' ? 'D' : c.replace(' Wood', 'w').replace(' Hybrid', 'h').replace(' Iron', 'i').replace(/ (Gap|Wedge)/, '');
+const bag = (clubs, on) => `<div class="chips clubs">${clubs.map(c => `<label class="${/driver|wood|hybrid/i.test(c) ? 'wood' : /iron/i.test(c) ? 'iron' : 'wedge'}"><input type="radio" name="club" value="${esc(c)}" ${c === on ? 'checked' : ''}><span>${esc(short(c))}</span></label>`).join('')}</div>`;
+
 // the player marked "This is me", otherwise the first player
 export async function tracked(r) {
   const me = (await all('players')).find(p => p.me);
@@ -78,7 +81,7 @@ export async function shotScreen(id, n = 0) {
       `<form class="card"><b>${cur ? 'Edit shot' : 'Shot ' + (list.length + 1)}</b>
       <label>Yards to green<input type="number" name="toGo" min="0" value="${d.toGo}"></label><b id="went"></b>
       <details><summary>Lie: <span id="lie">${esc(d.lie || 'choose')}</span> (change)</summary>${chips('lie', LIES, d.lie)}</details>
-      Club ${chips('club', clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
+      Club ${bag(clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
       <b id="fin"></b><div class="pic"></div>
       <details><summary>Trees, water, out of bounds and other finishes</summary>${chips('end', ENDS, d.end)}</details>
       <details><summary>Outcome and distance (optional)</summary>${chips('outcome', OUTCOMES, d.outcome, 'checkbox')}
