@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>ShotCard tests</title><body>
 <script type="module">
 import c from './courses.js';
-import { handicap, strokes, points } from './golf.js';
+import { shotLength, handicap, strokes, points } from './golf.js';
 const want = { highgate: [6703, 6491, 5806, 72], lodge: [6472, 6253, 5439, 71] };
 for (const x of c) ['white', 'yellow', 'red', 'par'].forEach((k, i) => {
   const got = x[k].reduce((a, b) => a + b);
@@ -13,4 +13,6 @@ t('Course handicap', h.course, 16); t('Playing handicap', h.playing, 15);
 t('20 hcp, SI 2', strokes(20, 2), 2); t('20 hcp, SI 3', strokes(20, 3), 1);
 t('+2, SI 18', strokes(-2, 18), -1); t('+2, SI 16', strokes(-2, 16), 0);
 t('Nett par', points(5, 4, 1), 2); t('Pick up', points(0, 4, 1), 0);
+t('Tee shot length', shotLength({ toGo: 380, end: 'Fairway' }, { toGo: 150 }), 230);
+t('Approach on green', shotLength({ toGo: 150, end: 'Green' }), 150);
 </script>

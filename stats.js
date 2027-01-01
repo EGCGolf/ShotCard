@@ -1,5 +1,5 @@
 import { all } from './db.js';
-import { esc, tee, points, strokes } from './golf.js';
+import { esc, tee, points, strokes, shotLength } from './golf.js';
 import { tracked } from './shots.js';
 import { picture } from './picture.js';
 const main = document.querySelector('main');
@@ -34,8 +34,7 @@ export async function stats() {
   const scored = holes.filter(h => h.g > 0), putted = holes.filter(h => h.putts != null);
   const gir = scored.filter(h => h.putts != null), hit = h => h.g - h.putts <= h.par - 2, noGir = gir.filter(h => !hit(h));
   const every = holes.flatMap(h => h.shots.map((s, j) => {
-    const next = h.shots[j + 1];
-    const len = s.dist || (next && s.toGo && next.toGo && !['Water', 'Out of bounds'].includes(s.end) ? s.toGo - next.toGo : 0);
+    const len = shotLength(s, h.shots[j + 1]);
     return { ...s, par: h.par, first: j === 0, len };
   }));
   const drives = every.filter(s => s.first && s.par > 3), appr = every.filter(s => s.target === 'Green' || s.target === 'Pin');

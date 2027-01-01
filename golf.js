@@ -26,3 +26,12 @@ export function totals(course, p, holes) {
   }
   return { gross: nr ? 'NR' : gross, nett: nr ? 'NR' : nett, pts };
 }
+// Distance of a shot, worked out from the yards to the green before and after it
+export function shotLength(s, next) {
+  if (s.dist) return s.dist;
+  if (!s.toGo || ['Water', 'Out of bounds'].includes(s.end)) return 0;
+  if (!next) return ['Green', 'Fringe'].includes(s.end) ? s.toGo : 0;
+  if (next.toGo == null || next.toGo === '') return 0;
+  const past = ['Green', 'Pin'].includes(s.target) && (s.outcome || []).includes('Long');
+  return Math.max(0, past ? s.toGo + Number(next.toGo) : s.toGo - next.toGo);
+}

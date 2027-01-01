@@ -1,5 +1,5 @@
 import { all, get, save } from './db.js';
-import { esc, tee } from './golf.js';
+import { esc, tee, shotLength } from './golf.js';
 import { picture, viewFor } from './picture.js';
 const main = document.querySelector('main');
 export const CLUBS = 'Driver, 3 Wood, 5 Wood, 4 Iron, 5 Iron, 6 Iron, 7 Iron, 8 Iron, 9 Iron, PW, 48° Gap, 54° Wedge, 60° Wedge';
@@ -72,12 +72,11 @@ export async function shotScreen(id, n = 0) {
       toGo: !last ? t.yards[i] : replay ? last.toGo : '',
       target: !last && t.par[i] > 3 ? 'Fairway' : 'Green', outcome: []
     };
-    const length = (s, x) => s.dist || (x && s.toGo && x.toGo && !LOST.includes(s.end) ? s.toGo - x.toGo : 0);
     box.innerHTML = list.map((s, j) => `<div class="card"><span>${j + 1}. <b>${esc(s.club)}</b> ${esc(s.lie)} → ${esc(s.end)}
-      ${length(s, list[j + 1]) > 0 ? `· ≈${length(s, list[j + 1])} yds` : ''}</span>
+      ${shotLength(s, list[j + 1]) ? `· <b>≈${shotLength(s, list[j + 1])} yds</b>` : ''}</span>
       <span><button data-e="${s.id}">Edit</button> <button data-x="${s.id}">Delete</button></span></div>`).join('') +
       `<form class="card"><b>${cur ? 'Edit shot' : 'Shot ' + (list.length + 1)}</b>
-      <label>Yards to green<input type="number" name="toGo" min="0" value="${d.toGo}"></label>
+      <label>Yards to green<input type="number" name="toGo" min="0" value="${d.toGo}"></label><b id="went"></b>
       <details><summary>Lie: <span id="lie">${esc(d.lie || 'choose')}</span> (change)</summary>${chips('lie', LIES, d.lie)}</details>
       Club ${chips('club', clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
       <b id="fin"></b><div class="pic"></div>
@@ -99,6 +98,11 @@ export async function shotScreen(id, n = 0) {
         form.querySelector(`[name=outcome][value="${o}"]`).checked = miss.includes(o);
       label();
     });
+    // show how far the previous shot went as the yardage is typed
+    if (last && !cur) form.elements.toGo.oninput = e => {
+      const yds = e.target.value && shotLength(last, { toGo: e.target.value });
+      form.querySelector('#went').textContent = yds ? `Your ${last.club} went about ${yds} yds` : '';
+    };
     form.onchange = e => { if (e.target.name === 'target') show(); label(); };
     show();
     label();
