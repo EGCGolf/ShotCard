@@ -1,4 +1,5 @@
 import { all, get, save } from './db.js';
+import { teamScores, setTeam, saveTeamHole, clearTeams, teamTotal } from './team.js';
 import { tracked, shotScreen } from './shots.js';
 export { shotScreen };
 import { teeName, esc, handicap, strokes, points, tee, totals } from './golf.js';
@@ -45,6 +46,7 @@ export async function setup() {
       list.push({ playerId: p?.id, name, tee: t, ph, manual: !whs, scores: Array(18).fill(null) });
     }
     const r = { date: Date.now(), course, start: Number(f.get('start')), players: list, status: 'active' };
+    clearTeams();
     await save('rounds', r);
     location.hash = `play/${r.id}`;
   };
@@ -63,13 +65,15 @@ export async function play(id, at) {
         <button data-k="${k}" data-d="-1">−</button><output>${g === null ? '–' : g || 'P/U'}</output>
         <button data-k="${k}" data-d="1">+</button><button data-k="${k}" data-d="0">Pick up</button>
         <small>${g === null ? '' : points(g, t.par[i], s) + ' pts'}</small></div></div>`;
-    }).join('') + `${mine >= 0 ? `<a class="card" href="#shot/${r.id}/${n}">Record shots and putts ›</a>` : ''}<p class="bar"><button id="prev" ${n ? '' : 'disabled'}>‹ Prev</button>
+    }).join('') + (teamScores(r.id) ? `<label class="card">Team score, hole ${i + 1}<input id="team" type="number" step="any" value="${esc(teamScores(r.id)[i])}"></label>` : '') + `${mine >= 0 ? `<a class="card" href="#shot/${r.id}/${n}">Record shots and putts ›</a>` : ''}<p class="bar"><button id="prev" ${n ? '' : 'disabled'}>‹ Prev</button>
       <a href="#card/${r.id}">Scorecard</a><button id="next">${n < 17 ? 'Next ›' : 'Finish'}</button></p>`;
     main.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
       const p = r.players[b.dataset.k], d = Number(b.dataset.d), par = tee(r.course, p.tee).par[i];
       p.scores[i] = !d ? 0 : p.scores[i] ? Math.max(1, p.scores[i] + d) : par;
       save('rounds', r); draw();
     });
+    const box = main.querySelector('#team');
+    if (box) box.oninput = () => saveTeamHole(r.id, i, box.value);
     main.querySelector('#prev').onclick = () => { n--; draw(); };
     main.querySelector('#next').onclick = async () => {
       if (n < 17) { n++; return draw(); }
@@ -84,23 +88,34 @@ export async function play(id, at) {
 
 export async function card(id) {
   const r = await get('rounds', id), first = tee(r.course, r.players[0].tee), seq = order(r);
-  const line = (label, set, key) => `<tr class="sub"><th>${label}</th><td>${key === 'gross' ? sum(set.map(i => first.par[i])) : ''}</td><td></td>${
-    r.players.map(p => `<td>${totals(r.course, p, set)[key]}</td>`).join('')}</tr>`;
+  const team = teamScores(r.id);
+  const line = (label, set, key, part) => `<tr class="sub"><th>${label}</th><td>${key === 'gross' ? sum(set.map(i => first.par[i])) : ''}</td><td></td>${
+    r.players.map(p => `<td>${totals(r.course, p, set)[key]}</td>`).join('')}${team ? `<td ${part ? `data-sum="${part}"` : ''}></td>` : ''}</tr>`;
   const row = i => `<tr><th><a href="#play/${r.id}/${seq.indexOf(i)}">${i + 1}</a></th><td>${first.par[i]}</td><td>${first.si[i]}</td>${
     r.players.map(p => {
       const t = tee(r.course, p.tee), g = p.scores[i];
       return `<td>${g === null ? '' : `${g || '–'} <sup>${points(g, t.par[i], strokes(p.ph, t.si[i]))}</sup>`}</td>`;
-    }).join('')}</tr>`;
+    }).join('')}${team ? `<td><input type="number" step="any" data-h="${i}" aria-label="Team score hole ${i + 1}" value="${esc(team[i])}"></td>` : ''}</tr>`;
   main.innerHTML = `<p>${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<br>${r.players.map(p =>
     `${esc(p.name)}: ${teeName(p.tee)} tees, PH ${p.ph}${p.manual ? ' (manual)' : ''}`).join('<br>')}</p>
-    <table class="sc"><tr><th>Hole</th><th>Par</th><th>SI</th>${r.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>
-    ${holes.slice(0, 9).map(row).join('')}${line('Out', holes.slice(0, 9), 'gross')}
-    ${holes.slice(9).map(row).join('')}${line('In', holes.slice(9), 'gross')}
-    ${line('Gross', holes, 'gross')}${line('Nett', holes, 'nett')}${line('Points', holes, 'pts')}<tr class="sub"><th>Putts</th><td></td><td></td>${r.players.map(p => `<td>${p.putts?.some(x => x !== null) ? sum(p.putts.map(Number)) : ''}</td>`).join('')}</tr></table>
+    <table class="sc"><tr><th>Hole</th><th>Par</th><th>SI</th>${r.players.map(p => `<th>${esc(p.name)}</th>`).join('')}${team ? '<th>Team</th>' : ''}</tr>
+    ${holes.slice(0, 9).map(row).join('')}${line('Out', holes.slice(0, 9), 'gross')}${line('Out pts', holes.slice(0, 9), 'pts', 'out')}
+    ${holes.slice(9).map(row).join('')}${line('In', holes.slice(9), 'gross')}${line('In pts', holes.slice(9), 'pts', 'in')}
+    ${line('Gross', holes, 'gross')}${line('Nett', holes, 'nett')}${line('Total pts', holes, 'pts', 'all')}<tr class="sub"><th>Putts</th><td></td><td></td>${r.players.map(p => `<td>${p.putts?.some(x => x !== null) ? sum(p.putts.map(Number)) : ''}</td>`).join('')}${team ? '<td></td>' : ''}</tr></table>
     <p><small>Small figures are Stableford points. Par and SI shown for ${esc(r.players[0].name)}’s tee. Tap a hole number to edit.</small></p>
-    <button id="del">Delete round</button>`;
+    <button id="tm">${team ? 'Remove' : 'Add'} team score</button> <button id="del">Delete round</button>`;
+  const parts = { out: holes.slice(0, 9), in: holes.slice(9), all: holes };
+  const add = () => main.querySelectorAll('[data-sum]').forEach(c => c.textContent = teamTotal(teamScores(r.id), parts[c.dataset.sum]));
+  if (team) add();
+  main.querySelectorAll('[data-h]').forEach(b => b.oninput = () => { saveTeamHole(r.id, b.dataset.h, b.value); add(); });
+  main.querySelector('#tm').onclick = () => {
+    if (team && !confirm('Remove the team score?')) return;
+    setTeam(r.id, team ? null : {});
+    card(id);
+  };
   main.querySelector('#del').onclick = async () => {
     if (!confirm('Delete this round?')) return;
+    setTeam(r.id, null);
     await save('rounds', { ...r, deletedAt: Date.now() });
     location.hash = 'history';
   };
