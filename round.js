@@ -1,7 +1,7 @@
 import { all, get, save } from './db.js';
 import { tracked, shotScreen } from './shots.js';
 export { shotScreen };
-import { esc, handicap, strokes, points, tee, totals } from './golf.js';
+import { teeName, esc, handicap, strokes, points, tee, totals } from './golf.js';
 
 const main = document.querySelector('main');
 const holes = [...Array(18).keys()];
@@ -18,7 +18,7 @@ export async function history() {
 
 export async function setup() {
   const [courses, players] = [await all('courses'), await all('players')];
-  const teeSelect = n => `<select name="${n}"><option value="white">White</option><option value="yellow">Yellow</option><option value="red">Red</option></select>`;
+  const teeSelect = n => `<select name="${n}"><option value="white">White</option><option value="yellow">Yellow</option><option value="red">Green</option></select>`;
   const row = (p, i) => `<div class="card"><label class="check"><input type="checkbox" name="in" value="${i}">
     ${p ? esc(p.name) : 'Guest'}</label>${p ? '' : '<label>Guest name<input name="guest"></label>'}
     <label class="half">Tee${teeSelect('tee' + i)}</label>
@@ -92,7 +92,7 @@ export async function card(id) {
       return `<td>${g === null ? '' : `${g || '–'} <sup>${points(g, t.par[i], strokes(p.ph, t.si[i]))}</sup>`}</td>`;
     }).join('')}</tr>`;
   main.innerHTML = `<p>${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<br>${r.players.map(p =>
-    `${esc(p.name)}: ${p.tee} tees, PH ${p.ph}${p.manual ? ' (manual)' : ''}`).join('<br>')}</p>
+    `${esc(p.name)}: ${teeName(p.tee)} tees, PH ${p.ph}${p.manual ? ' (manual)' : ''}`).join('<br>')}</p>
     <table class="sc"><tr><th>Hole</th><th>Par</th><th>SI</th>${r.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>
     ${holes.slice(0, 9).map(row).join('')}${line('Out', holes.slice(0, 9), 'gross')}
     ${holes.slice(9).map(row).join('')}${line('In', holes.slice(9), 'gross')}

@@ -2,11 +2,13 @@ import { all, get, save, put } from './db.js';
 import { setup, play, card, history, rounds, roundLink, shotScreen } from './round.js';
 import { exportBackup, importBackup } from './backup.js';
 import { CLUBS } from './shots.js';
+import { teeName } from './golf.js';
+import { syncPanel, syncNow, configured, pending } from './sync.js';
 import seed from './courses.js';
 
 const main = document.querySelector('main');
 const pages = { home: 'Home', new: 'New Round', courses: 'Courses', stats: 'Stats', history: 'History', players: 'Players' };
-const fields = { white: 'White', yellow: 'Yellow', par: 'Par', si: 'SI', red: 'Red', redPar: 'R Par', redSi: 'R SI' };
+const fields = { white: 'White', yellow: 'Yellow', par: 'Par', si: 'SI', red: 'Green', redPar: 'G Par', redSi: 'G SI' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const sum = a => a.reduce((x, y) => x + Number(y), 0);
 const soon = text => `<p class="card">${text}</p>`;
@@ -53,8 +55,8 @@ async function courses(id) {
     ${c.par.map((_, i) => `<tr><th>${i + 1}</th>${Object.keys(fields).map(k =>
       `<td><input type="number" min="1" required name="${k}" value="${c[k][i]}"></td>`).join('')}</tr>`).join('')}
     </table></div>
-    <p>Totals: White ${sum(c.white)} · Yellow ${sum(c.yellow)} · Red ${sum(c.red)} · Par ${sum(c.par)}</p>
-    ${['white', 'yellow', 'red'].map(t => `<label class="half">${t} course rating<input type="number" step="0.1" name="cr_${t}" value="${esc(c['cr_' + t])}"></label> <label class="half">${t} slope<input type="number" min="55" max="155" name="sl_${t}" value="${esc(c['sl_' + t])}"></label>`).join('')}
+    <p>Totals: White ${sum(c.white)} · Yellow ${sum(c.yellow)} · Green ${sum(c.red)} · Par ${sum(c.par)}</p>
+    ${['white', 'yellow', 'red'].map(t => `<label class="half">${teeName(t)} course rating<input type="number" step="0.1" name="cr_${t}" value="${esc(c['cr_' + t])}"></label> <label class="half">${teeName(t)} slope<input type="number" min="55" max="155" name="sl_${t}" value="${esc(c['sl_' + t])}"></label>`).join('')}
     <button>Save course</button></form>`;
   main.querySelector('form').onsubmit = async e => {
     e.preventDefault();
@@ -87,7 +89,8 @@ function route() {
 
 async function home() {
   main.innerHTML = '<a class="card" href="#new">Start a round ›</a>' + (await rounds()).slice(0, 3).map(roundLink).join('') +
-    '<div class="card"><button id="exp">Export backup</button><label>Restore from backup<input type="file" accept=".json"></label></div>';
+    '<div class="card" id="sync"></div><div class="card"><button id="exp">Export backup</button><label>Restore from backup<input type="file" accept=".json"></label></div>';
+  syncPanel(main.querySelector('#sync'), route);
   main.querySelector('#exp').onclick = exportBackup;
   main.querySelector('[type=file]').onchange = async e => {
     try { await importBackup(e.target.files[0]); alert('Backup restored.'); route(); }
@@ -98,5 +101,15 @@ async function home() {
 for (const c of seed) if (!await get('courses', c.id)) await put('courses', { ...c, updatedAt: 0 });
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js');
-addEventListener('hashchange', route);
+async function autoSync() {
+  if (!configured() || !navigator.onLine) return;
+  await syncNow();
+  if (['', '#home', '#history'].includes(location.hash)) route();
+}
+addEventListener('hashchange', () => {
+  route();
+  if (pending() && /^#(home|history|card)/.test(location.hash)) autoSync();
+});
+addEventListener('online', autoSync);
 route();
+autoSync();

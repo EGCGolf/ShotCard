@@ -20,6 +20,7 @@ export const get = (s, id) => run(s, 'readonly', o => o.get(id));
 export const save = (s, rec) => {
   rec.id ||= crypto.randomUUID();
   rec.updatedAt = Date.now();
+  localStorage.setItem('shotcard-changed', rec.updatedAt);
   return run(s, 'readwrite', o => o.put(rec));
 };
 export const dump = s => run(s, 'readonly', o => o.getAll());

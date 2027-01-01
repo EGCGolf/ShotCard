@@ -5,7 +5,7 @@ import { handicap, strokes, points } from './golf.js';
 const want = { highgate: [6703, 6491, 5806, 72], lodge: [6472, 6253, 5439, 71] };
 for (const x of c) ['white', 'yellow', 'red', 'par'].forEach((k, i) => {
   const got = x[k].reduce((a, b) => a + b);
-  document.body.insertAdjacentHTML('beforeend', `<p>${got === want[x.id][i] ? 'PASS' : 'FAIL'} ${x.name} ${k}: ${got}</p>`);
+  document.body.insertAdjacentHTML('beforeend', `<p>${got === want[x.id][i] ? 'PASS' : 'FAIL'} ${x.name} ${k === 'red' ? 'green' : k}: ${got}</p>`);
 });
 const t = (name, got, exp) => document.body.insertAdjacentHTML('beforeend', `<p>${got === exp ? 'PASS' : 'FAIL'} ${name}: ${got}</p>`);
 const h = handicap(14.2, 71.5, 130, 72, 95);

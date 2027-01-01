@@ -9,6 +9,8 @@ export function strokes(ph, si) {
   return ph >= 0 ? full + (si <= rest ? 1 : 0) : 0 - (full + (si > 18 - rest ? 1 : 0));
 }
 export const points = (gross, par, shots) => gross ? Math.max(0, 2 + par - (gross - shots)) : 0;
+// the Green (winter) tee is stored as 'red' so saved data still works
+export const teeName = t => ({ white: 'White', yellow: 'Yellow', red: 'Green' })[t];
 export const tee = (course, t) => t === 'red'
   ? { par: course.redPar, si: course.redSi, yards: course.red }
   : { par: course.par, si: course.si, yards: course[t] };

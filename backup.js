@@ -1,5 +1,5 @@
 import { dump, put, get } from './db.js';
-const stores = ['players', 'courses', 'rounds', 'shots'];
+export const stores = ['players', 'courses', 'rounds', 'shots'];
 export async function exportBackup() {
   const data = { app: 'shotcard' };
   for (const s of stores) data[s] = await dump(s);
@@ -11,7 +11,11 @@ export async function exportBackup() {
 export async function importBackup(file) {
   const data = JSON.parse(await file.text());
   if (data.app !== 'shotcard') throw new Error('Not a ShotCard backup');
-  // newest copy of each record wins
+  await merge(data);
+  localStorage.setItem('shotcard-changed', Date.now());
+}
+// newest copy of each record wins
+export async function merge(data) {
   for (const s of stores) for (const rec of data[s] || []) {
     const mine = await get(s, rec.id);
     if (!mine || mine.updatedAt < rec.updatedAt) await put(s, rec);
