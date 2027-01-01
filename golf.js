@@ -1,0 +1,26 @@
+export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+// WHS: Playing Handicap comes from the unrounded Course Handicap; .5 rounds upwards
+export function handicap(index, rating, slope, par, allowance = 100) {
+  const ch = index * slope / 113 + (rating - par);
+  return { course: Math.round(ch), playing: Math.round(ch * allowance / 100) };
+}
+export function strokes(ph, si) {
+  const n = Math.abs(ph), full = Math.floor(n / 18), rest = n % 18;
+  return ph >= 0 ? full + (si <= rest ? 1 : 0) : 0 - (full + (si > 18 - rest ? 1 : 0));
+}
+export const points = (gross, par, shots) => gross ? Math.max(0, 2 + par - (gross - shots)) : 0;
+export const tee = (course, t) => t === 'red'
+  ? { par: course.redPar, si: course.redSi, yards: course.red }
+  : { par: course.par, si: course.si, yards: course[t] };
+export function totals(course, p, holes) {
+  const t = tee(course, p.tee);
+  let gross = 0, pts = 0, nett = 0, nr = false;
+  for (const i of holes) {
+    const g = p.scores[i];
+    if (g === 0) nr = true;
+    if (!g) continue;
+    const s = strokes(p.ph, t.si[i]);
+    gross += g; nett += g - s; pts += points(g, t.par[i], s);
+  }
+  return { gross: nr ? 'NR' : gross, nett: nr ? 'NR' : nett, pts };
+}

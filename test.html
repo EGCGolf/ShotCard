@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>ShotCard tests</title><body>
+<script type="module">
+import c from './courses.js';
+import { handicap, strokes, points } from './golf.js';
+const want = { highgate: [6703, 6491, 5806, 72], lodge: [6472, 6253, 5439, 71] };
+for (const x of c) ['white', 'yellow', 'red', 'par'].forEach((k, i) => {
+  const got = x[k].reduce((a, b) => a + b);
+  document.body.insertAdjacentHTML('beforeend', `<p>${got === want[x.id][i] ? 'PASS' : 'FAIL'} ${x.name} ${k}: ${got}</p>`);
+});
+const t = (name, got, exp) => document.body.insertAdjacentHTML('beforeend', `<p>${got === exp ? 'PASS' : 'FAIL'} ${name}: ${got}</p>`);
+const h = handicap(14.2, 71.5, 130, 72, 95);
+t('Course handicap', h.course, 16); t('Playing handicap', h.playing, 15);
+t('20 hcp, SI 2', strokes(20, 2), 2); t('20 hcp, SI 3', strokes(20, 3), 1);
+t('+2, SI 18', strokes(-2, 18), -1); t('+2, SI 16', strokes(-2, 16), 0);
+t('Nett par', points(5, 4, 1), 2); t('Pick up', points(0, 4, 1), 0);
+</script>
