@@ -1,5 +1,5 @@
-const CACHE = 'shotcard-v5';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'db.js', 'golf.js', 'round.js', 'backup.js', 'shots.js', 'sync.js', 'courses.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'shotcard-v6';
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'db.js', 'golf.js', 'round.js', 'backup.js', 'shots.js', 'sync.js', 'picture.js', 'courses.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE)
   .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

@@ -29,3 +29,6 @@ table.sc{width:100%;border-collapse:collapse;background:#fff;text-align:center}
 .chips input:checked+span{background:#0b4d2c;color:#fff}
 form.card>button,details{width:100%}
 .score{flex-wrap:wrap}
+.pic{width:100%}
+.pic svg{display:block;width:100%;max-width:340px;margin:auto;border-radius:12px;touch-action:manipulation}
+summary{padding:10px 0}

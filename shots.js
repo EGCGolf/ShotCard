@@ -1,5 +1,6 @@
 import { all, get, save } from './db.js';
 import { esc, tee } from './golf.js';
+import { picture, viewFor } from './picture.js';
 const main = document.querySelector('main');
 export const CLUBS = 'Driver, 3 Wood, 5 Wood, 4 Iron, 5 Iron, 6 Iron, 7 Iron, 8 Iron, 9 Iron, PW, 48° Gap, 54° Wedge, 60° Wedge';
 const LIES = ['Tee', 'Fairway', 'First cut', 'Rough', 'Deep rough', 'Fairway bunker', 'Greenside bunker', 'Green', 'Fringe', 'Recovery'];
@@ -65,18 +66,37 @@ export async function shotScreen(id, n = 0) {
       <span><button data-e="${s.id}">Edit</button> <button data-x="${s.id}">Delete</button></span></div>`).join('') +
       `<form class="card"><b>${cur ? 'Edit shot' : 'Shot ' + (list.length + 1)}</b>
       <label>Yards to green<input type="number" name="toGo" min="0" value="${d.toGo}"></label>
-      Lie ${chips('lie', LIES, d.lie)} Club ${chips('club', clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
-      Finish ${chips('end', ENDS, d.end)}
+      <details><summary>Lie: <span id="lie">${esc(d.lie || 'choose')}</span> (change)</summary>${chips('lie', LIES, d.lie)}</details>
+      Club ${chips('club', clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
+      <b id="fin"></b><div class="pic"></div>
+      <details><summary>Trees, water, out of bounds and other finishes</summary>${chips('end', ENDS, d.end)}</details>
       <details><summary>Outcome and distance (optional)</summary>${chips('outcome', OUTCOMES, d.outcome, 'checkbox')}
       <label>Shot distance, yards<input type="number" name="dist" min="0" value="${d.dist || ''}"></label></details>
       <button>Save shot</button>${undo.length ? '<button type="button" id="undo">Undo</button>' : ''}</form>`;
+    const form = box.querySelector('form');
+    let pos = d.pos;
+    const label = () => {
+      const f = new FormData(form);
+      form.querySelector('#fin').textContent = f.get('end') ? 'Finish: ' + f.get('end') : 'Tap where it finished';
+      form.querySelector('#lie').textContent = f.get('lie') || 'choose';
+    };
+    const show = () => picture(form.querySelector('.pic'), viewFor(new FormData(form).get('target')), pos, (at, zone, miss) => {
+      pos = at;
+      form.querySelector(`[name=end][value="${zone}"]`).checked = true;
+      for (const o of ['Successful', 'Missed left', 'Missed right', 'Short', 'Long'])
+        form.querySelector(`[name=outcome][value="${o}"]`).checked = miss.includes(o);
+      label();
+    });
+    form.onchange = e => { if (e.target.name === 'target') show(); label(); };
+    show();
+    label();
     box.querySelector('form').onsubmit = async e => {
       e.preventDefault();
       const f = new FormData(e.target);
       if (!f.get('club') || !f.get('end') || !f.get('lie')) return alert('Choose a lie, club and finish.');
       e.submitter.disabled = true;
       await change({ ...(cur || { roundId: id, playerId: p.playerId, hole: i, seq: (last?.seq || 0) + 1 }),
-        lie: f.get('lie'), club: f.get('club'), target: f.get('target'), end: f.get('end'), outcome: f.getAll('outcome'),
+        lie: f.get('lie'), club: f.get('club'), target: f.get('target'), end: f.get('end'), outcome: f.getAll('outcome'), pos: pos || null,
         toGo: Number(f.get('toGo')) || null, dist: Number(f.get('dist')) || null }, cur && { ...cur });
     };
     box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = b.dataset.e; draw(); });
