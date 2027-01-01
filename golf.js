@@ -35,3 +35,8 @@ export function shotLength(s, next) {
   const past = ['Green', 'Pin'].includes(s.target) && (s.outcome || []).includes('Long');
   return Math.max(0, past ? s.toGo + Number(next.toGo) : s.toGo - next.toGo);
 }
+// first name only, plus an initial when two players share it
+export function shortNames(players) {
+  const words = players.map(p => p.name.trim().split(/\s+/));
+  return words.map(w => words.filter(o => o[0] === w[0]).length > 1 && w.length > 1 ? `${w[0]} ${w.at(-1)[0]}` : w[0]);
+}

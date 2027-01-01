@@ -34,3 +34,4 @@ form.card>button,details{width:100%}
 summary{padding:10px 0}
 .stat{display:flex;justify-content:space-between;width:100%}
 .sc input{width:48px;min-height:36px;margin:auto;padding:2px;text-align:center}
+.sc.holes tr:not(.sub)>:nth-child(-n+3){width:1%;white-space:nowrap;padding-left:9px;padding-right:9px}
