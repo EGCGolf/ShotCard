@@ -96,7 +96,7 @@ export async function card(id) {
     <table class="sc"><tr><th>Hole</th><th>Par</th><th>SI</th>${r.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>
     ${holes.slice(0, 9).map(row).join('')}${line('Out', holes.slice(0, 9), 'gross')}
     ${holes.slice(9).map(row).join('')}${line('In', holes.slice(9), 'gross')}
-    ${line('Gross', holes, 'gross')}${line('Nett', holes, 'nett')}${line('Points', holes, 'pts')}</table>
+    ${line('Gross', holes, 'gross')}${line('Nett', holes, 'nett')}${line('Points', holes, 'pts')}<tr class="sub"><th>Putts</th><td></td><td></td>${r.players.map(p => `<td>${p.putts?.some(x => x !== null) ? sum(p.putts.map(Number)) : ''}</td>`).join('')}</tr></table>
     <p><small>Small figures are Stableford points. Par and SI shown for ${esc(r.players[0].name)}’s tee. Tap a hole number to edit.</small></p>
     <button id="del">Delete round</button>`;
   main.querySelector('#del').onclick = async () => {

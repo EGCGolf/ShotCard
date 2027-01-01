@@ -4,6 +4,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { CLUBS } from './shots.js';
 import { teeName } from './golf.js';
 import { syncPanel, syncNow, configured, pending } from './sync.js';
+import { stats } from './stats.js';
 import seed from './courses.js';
 
 const main = document.querySelector('main');
@@ -83,7 +84,7 @@ function route() {
   if (page === 'shot') return shotScreen(id, location.hash.split('/')[2]);
   if (page === 'card') return card(id);
   if (page === 'history') return history();
-  if (page === 'stats') return main.innerHTML = soon('Statistics arrive in Phase 4.');
+  if (page === 'stats') return stats();
   return home();
 }
 

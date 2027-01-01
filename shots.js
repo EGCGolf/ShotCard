@@ -24,7 +24,6 @@ export async function shotScreen(id, n = 0) {
   const undo = [];
   let editing, list;
   p.putts ||= Array(18).fill(null);
-  p.misses ||= Array(18).fill(null);
   main.innerHTML = `<p><a href="#play/${id}/${n}">‹ Back to scoring</a></p><h2>Hole ${i + 1} · ${esc(p.name)}</h2><div id="shots"></div><div id="putts" class="card"></div>`;
   const box = main.querySelector('#shots'), green = main.querySelector('#putts');
 
@@ -35,19 +34,32 @@ export async function shotScreen(id, n = 0) {
     await draw();
   }
   function putts() {
-    const count = p.putts[i], miss = p.misses[i] || {};
+    p.pl ||= Array(18).fill(null);
+    const taken = p.pl[i] || [], count = p.putts[i], holed = taken.at(-1)?.holed;
     const pens = list.filter(s => LOST.includes(s.end) || s.outcome.some(o => o === 'Penalty' || o === 'Lost ball')).length;
     const total = list.length + count + pens;
-    green.innerHTML = `<b>Putts: ${count ?? '–'}</b><div class="score"><button data-p="-1">−</button><button data-p="1">+</button></div>
-      <div class="score">Missed: ${['Short', 'Long', 'Left', 'Right'].map(m => `<button data-m="${m}">${m} ${miss[m] || ''}</button>`).join('')}<button data-m="">Clear</button></div>
-      ${list.length && count != null ? `<button id="use">Set score to ${total} (${list.length} shots, ${count} putts, ${pens} penalty)</button>` : ''}`;
-    const done = () => { save('rounds', r); putts(); };
-    green.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { p.putts[i] = Math.max(0, (count ?? (b.dataset.p > 0 ? 0 : 1)) + Number(b.dataset.p)); done(); });
-    green.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
-      const m = b.dataset.m;
-      p.misses[i] = m ? { ...miss, [m]: (miss[m] || 0) + 1 } : null;
-      done();
-    });
+    const word = (t, x, y) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="18" fill="#fff">${t}</text>`;
+    green.innerHTML = `<b>Putts: ${count ?? '–'}</b><span>${holed || count === 0 ? 'Hole complete' : 'Tap where each putt finishes, or the hole if it drops'}</span>
+      <div class="pic"><svg viewBox="0 0 300 300"><rect width="300" height="300" fill="#4d8f3f"/><circle cx="150" cy="150" r="145" fill="#93cf63"/>
+      ${word('Long', 150, 30)}${word('Short', 150, 285)}${word('Left', 30, 155)}${word('Right', 268, 155)}<circle cx="150" cy="150" r="22" fill="#111"/>
+      ${taken.map((t, j) => `<circle cx="${+t.x}" cy="${+t.y}" r="11" fill="#d62828"/>${word(j + 1, +t.x, +t.y + 6)}`).join('')}</svg></div>
+      <div>${taken.map((t, j) => `Putt ${j + 1}: ${t.holed ? 'Holed' : t.miss.join(' and ')}`).join('<br>')}</div>
+      <div class="score"><button data-a="back">Remove last putt</button><button data-a="none">No putts (holed from off green)</button></div>
+      ${list.length && (holed || count === 0) ? `<button id="use">Set score to ${total} (${list.length} shots, ${count} putts, ${pens} penalty)</button>` : ''}`;
+    const done = next => { p.pl[i] = next; p.putts[i] = next ? next.length : null; save('rounds', r); putts(); };
+    const svg = green.querySelector('svg');
+    svg.onclick = e => {
+      if (holed) return;
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const dx = pt.x - 150, dy = pt.y - 150;
+      if (Math.hypot(dx, dy) <= 30) return done([...taken, { x: 150, y: 150, holed: true, miss: [] }]);
+      const miss = [];
+      if (Math.abs(dy) > 25) miss.push(dy > 0 ? 'Short' : 'Long');
+      if (Math.abs(dx) > 25) miss.push(dx > 0 ? 'Right' : 'Left');
+      done([...taken, { x: Math.round(pt.x), y: Math.round(pt.y), miss }]);
+    };
+    green.querySelector('[data-a=back]').onclick = () => done(taken.length > 1 ? taken.slice(0, -1) : null);
+    green.querySelector('[data-a=none]').onclick = () => { p.pl[i] = []; p.putts[i] = 0; save('rounds', r); putts(); };
     const use = green.querySelector('#use');
     if (use) use.onclick = async () => { p.scores[i] = total; await save('rounds', r); location.hash = `play/${id}/${n}`; };
   }
@@ -106,6 +118,7 @@ export async function shotScreen(id, n = 0) {
     });
     const u = box.querySelector('#undo');
     if (u) u.onclick = async () => { await save('shots', undo.pop()); editing = null; await draw(); };
+    if (list.at(-1)?.end === 'Green') box.before(green); else box.after(green);
     putts();
   }
   await draw();
