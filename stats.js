@@ -4,7 +4,7 @@ import { tracked, short as code } from './shots.js';
 import { picture } from './picture.js';
 const main = document.querySelector('main');
 let course = '', last = 0, tab = 'Putting';
-const TABS = { Putting: 'Putting', Scoring: 'Scoring', 'Tee shots (par 4 and 5)': 'Tee shots', Approaches: 'Approach', 'By distance': 'Approach', 'By lie': 'Approach', 'Short game': 'Short game', Clubs: 'Clubs', Rounds: 'Scoring', 'Best and worst holes': 'Scoring', 'By hole': 'Scoring' };
+const TABS = { Putting: 'Putting', Clubs: 'Clubs', 'Best and worst holes': 'Holes', 'By hole': 'Holes' };
 const rings = items => `<div class="rings">${items.map(([k, a, f]) => {
   const v = a.length ? Math.round(100 * a.filter(f).length / a.length) : 0;
   return `<div><b style="--v:${v}">${a.length ? v + '%' : '–'}</b>${k}</div>`;
@@ -26,7 +26,8 @@ function clubBars(every) {
     c.yds ? Math.round(c.yds) + ' yds · ' : ''}${c.a.length} shots · ${pct(c.a, s => s.outcome.includes('Successful'))} successful</div></div>`).join('')}</div>` : '';
 }
 
-export async function stats() {
+export const setFilter = (c, l) => { course = c; last = l; };
+export async function collect() {
   let rounds = (await all('rounds')).sort((a, b) => b.date - a.date).filter(r => !course || r.course.name === course);
   if (last) rounds = rounds.slice(0, last);
   const shots = await all('shots'), holes = [], full = [];
@@ -37,7 +38,7 @@ export async function stats() {
     for (let i = 0; i < 18; i++) {
       const g = p.scores[i], par = t.par[i], n = strokes(p.ph, t.si[i]);
       mine.push({
-        key: `${r.course.name} ${i + 1}`, par, g, n, pts: points(g, par, n), putts: p.putts?.[i] ?? null, pl: p.pl?.[i] || [],
+        date: r.date, key: `${r.course.name} ${i + 1}`, par, g, n, pts: points(g, par, n), putts: p.putts?.[i] ?? null, pl: p.pl?.[i] || [],
         shots: shots.filter(s => s.roundId === r.id && s.playerId === p.playerId && s.hole === i).sort((a, b) => a.seq - b.seq)
       });
     }
@@ -54,6 +55,11 @@ export async function stats() {
   const short = noGir.map(h => ({ h, s: h.shots.at(-1) })).filter(x => x.s && (x.s.toGo <= 50 || ['Greenside bunker', 'Fringe'].includes(x.s.lie)));
   const sand = scored.filter(h => h.shots.some(s => s.lie === 'Greenside bunker'));
   const misses = putted.flatMap(h => h.pl).filter(p => !p.holed);
+  return { holes, full, scored, putted, gir, hit, noGir, every, drives, appr, short, sand, misses };
+}
+
+export async function stats() {
+  const { holes, full, scored, putted, gir, hit, noGir, every, drives, appr, short, sand, misses } = await collect();
   const band = y => !y ? 'Unknown' : y < 75 ? 'Under 75' : y < 125 ? '75–124' : y < 175 ? '125–174' : '175+';
   const onGreen = s => s.end === 'Green';
   const apprBy = (title, key) => table(title, [title.split(' ').pop(), 'Shots', 'On green'], Object.entries(group(appr, key)).map(([k, a]) => [k, a.length, pct(a, onGreen)]));
@@ -80,10 +86,7 @@ export async function stats() {
     (ranked.length ? block('Best and worst holes', [['Best', esc(ranked[0][0])], ['Worst', esc(ranked.at(-1)[0])]]) : '') +
     table('By hole', ['Hole', 'Score', 'Points', 'Putts'], byHole);
   for (const [id, view, list] of [['#pf', 'fairway', drives], ['#pg', 'green', appr]]) {
-    const el = main.querySelector(id);
-    picture(el, view, null, () => {});
-    el.firstChild.onclick = null;
-    el.firstChild.insertAdjacentHTML('beforeend', list.filter(s => s.pos?.view === view).map(s => `<circle cx="${+s.pos.x}" cy="${+s.pos.y}" r="5" fill="#d62828" stroke="#fff"/>`).join(''));
+    pattern(main.querySelector(id), view, list);
   }
   const bar = document.createElement('div');
   bar.className = 'tabs';
@@ -101,4 +104,9 @@ export async function stats() {
   showTab();
   main.querySelector('#c').onchange = e => { course = e.target.value; stats(); };
   main.querySelector('#l').onchange = e => { last = Number(e.target.value); stats(); };
+}
+export function pattern(el, view, list) {
+  picture(el, view, null, () => {});
+  el.firstChild.onclick = null;
+  el.firstChild.insertAdjacentHTML('beforeend', list.filter(s => s.pos?.view === view).map(s => `<circle cx="${+s.pos.x}" cy="${+s.pos.y}" r="5" fill="#d62828" stroke="#fff"/>`).join(''));
 }

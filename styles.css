@@ -43,3 +43,7 @@ table.sc{width:100%;border-collapse:collapse;background:#fff;text-align:center}
 .rings b{display:grid;place-items:center;width:84px;height:84px;margin:0 auto 4px;border-radius:50%;font-size:18px;background:radial-gradient(#fff 58%,#0000 60%),conic-gradient(var(--g2) calc(var(--v)*1%),var(--line) 0)}
 .club{display:grid;grid-template-columns:44px 1fr;gap:8px;width:100%;align-items:center;font-size:13px}
 .club i{display:block;height:10px;border-radius:5px;background:var(--g2)}
+header{position:sticky;top:0;z-index:5;gap:10px;box-shadow:0 2px 8px #0003}header h1{flex:1;text-align:center}header a{color:#fff;text-decoration:none;font-size:18px}
+.hero{display:block;text-align:center;padding:44px 16px;margin-bottom:12px;border-radius:22px;background:linear-gradient(135deg,#0f4d30,#2a9d63);color:#fff;font-size:22px;font-weight:700;text-decoration:none;box-shadow:0 8px 20px #0f4d3040}
+a.card:active,.hero:active,button:active{transform:scale(.97)}button,.card,.hero{transition:transform .1s}
+main>*{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}

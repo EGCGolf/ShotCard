@@ -74,11 +74,12 @@ async function courses(id) {
 
 function route() {
   const [page, id] = (location.hash.slice(1) || 'home').split('/');
-  document.querySelector('h1').textContent = pages[page] || { play: 'Scoring', card: 'Scorecard', shot: 'Shots' }[page] || 'Home';
+  document.querySelector('h1').textContent = pages[page] || { play: 'Scoring', card: 'Scorecard', admin: 'Admin', shot: 'Shots' }[page] || 'Home';
   document.querySelector('nav').innerHTML = Object.entries(pages).map(([k, v]) =>
     `<a href="#${k}" class="${k === page ? 'on' : ''}">${v}</a>`).join('');
   if (page === 'players') return players(id);
   if (page === 'courses') return courses(id);
+  if (page === 'admin') return admin();
   if (page === 'new') return setup();
   if (page === 'play') return play(id, location.hash.split('/')[2]);
   if (page === 'shot') return shotScreen(id, location.hash.split('/')[2]);
@@ -89,8 +90,13 @@ function route() {
 }
 
 async function home() {
-  main.innerHTML = '<a class="card" href="#new">Start a round ›</a>' + (await rounds()).slice(0, 3).map(roundLink).join('') +
-    '<div class="card" id="sync"></div><div class="card"><button id="exp">Export backup</button><label>Restore from backup<input type="file" accept=".json"></label></div>';
+  const active = (await rounds()).find(r => r.status === 'active');
+  main.innerHTML = '<a class="hero" href="#new">⛳ Start new round</a>' + (active ? roundLink(active) : '') +
+    '<a class="card" href="desktop.html">🖥️ Desktop view ›</a>' + (configured() && pending() ? '<a class="card" href="#admin">Changes waiting to sync ›</a>' : '');
+}
+
+function admin() {
+  main.innerHTML = '<div class="card" id="sync"></div><div class="card"><button id="exp">Export backup</button><label>Restore from backup<input type="file" accept=".json"></label></div>';
   syncPanel(main.querySelector('#sync'), route);
   main.querySelector('#exp').onclick = exportBackup;
   main.querySelector('[type=file]').onchange = async e => {
@@ -98,6 +104,17 @@ async function home() {
     catch (err) { alert('Restore failed: ' + err.message); }
   };
 }
+
+// keep the screen on while scoring, and buzz when a button registers
+let lock;
+async function wake() {
+  await lock?.release();
+  lock = /^#(play|shot)/.test(location.hash) ? await navigator.wakeLock?.request('screen').catch(() => null) : null;
+}
+addEventListener('hashchange', wake);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+document.addEventListener('click', e => e.target.closest('button') && navigator.vibrate?.(15));
+wake();
 
 for (const c of seed) if (!await get('courses', c.id)) await put('courses', { ...c, updatedAt: 0 });
 navigator.storage?.persist?.();
