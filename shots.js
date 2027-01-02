@@ -1,5 +1,5 @@
 import { all, get, save } from './db.js';
-import { esc, tee, shotLength } from './golf.js';
+import { esc, tee, shotLength, switcher } from './golf.js';
 import { picture, viewFor } from './picture.js';
 const main = document.querySelector('main');
 export const CLUBS = 'Driver, 3 Wood, 5 Wood, 4 Iron, 5 Iron, 6 Iron, 7 Iron, 8 Iron, 9 Iron, PW, 48° Gap, 54° Wedge, 60° Wedge';
@@ -27,7 +27,7 @@ export async function shotScreen(id, n = 0) {
   const undo = [];
   let editing, list;
   p.putts ||= Array(18).fill(null);
-  main.innerHTML = `<p><a href="#play/${id}/${n}">‹ Back to scoring</a></p><h2>Hole ${i + 1} · ${esc(p.name)}</h2><div id="shots"></div><div id="putts" class="card"></div>`;
+  main.innerHTML = `${switcher(id, n, 'shot')}<h2>Hole ${i + 1} · ${esc(p.name.split(' ')[0])}</h2><div id="shots"></div><div id="putts" class="card"></div>`;
   const box = main.querySelector('#shots'), green = main.querySelector('#putts');
 
   async function change(rec, old) {
@@ -83,9 +83,8 @@ export async function shotScreen(id, n = 0) {
       <details><summary>Lie: <span id="lie">${esc(d.lie || 'choose')}</span> (change)</summary>${chips('lie', LIES, d.lie)}</details>
       Club ${bag(clubs, d.club)} Target ${chips('target', TARGETS, d.target)}
       <b id="fin"></b><div class="pic"></div>
-      <details><summary>Trees, water, out of bounds and other finishes</summary>${chips('end', ENDS, d.end)}</details>
-      <details><summary>Outcome and distance (optional)</summary>${chips('outcome', OUTCOMES, d.outcome, 'checkbox')}
-      <label>Shot distance, yards<input type="number" name="dist" min="0" value="${d.dist || ''}"></label></details>
+      <div class="mini">${chips('end', ENDS, d.end)}${chips('outcome', OUTCOMES, d.outcome, 'checkbox')}
+      <label>Distance, if known<input type="number" name="dist" min="0" value="${d.dist || ''}"></label></div>
       <button>Save shot</button>${undo.length ? '<button type="button" id="undo">Undo</button>' : ''}</form>`;
     const form = box.querySelector('form');
     let pos = d.pos;
@@ -117,6 +116,8 @@ export async function shotScreen(id, n = 0) {
       await change({ ...(cur || { roundId: id, playerId: p.playerId, hole: i, seq: (last?.seq || 0) + 1 }),
         lie: f.get('lie'), club: f.get('club'), target: f.get('target'), end: f.get('end'), outcome: f.getAll('outcome'), pos: pos || null,
         toGo: Number(f.get('toGo')) || null, dist: Number(f.get('dist')) || null }, cur && { ...cur });
+      // move on to the next step: putting once on the green, otherwise the next shot
+      if (!cur) (list.at(-1)?.end === 'Green' ? green : box).scrollIntoView({ behavior: 'smooth' });
     };
     box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = b.dataset.e; draw(); });
     box.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
@@ -125,7 +126,6 @@ export async function shotScreen(id, n = 0) {
     });
     const u = box.querySelector('#undo');
     if (u) u.onclick = async () => { await save('shots', undo.pop()); editing = null; await draw(); };
-    if (list.at(-1)?.end === 'Green') box.before(green); else box.after(green);
     putts();
   }
   await draw();

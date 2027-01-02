@@ -40,3 +40,6 @@ export function shortNames(players) {
   const words = players.map(p => p.name.trim().split(/\s+/));
   return words.map(w => words.filter(o => o[0] === w[0]).length > 1 && w.length > 1 ? `${w[0]} ${w.at(-1)[0]}` : w[0]);
 }
+// Score / Shots / Scorecard buttons at the top of the round screens
+export const switcher = (id, n, on, shots = true) => `<div class="seg">${[['play', 'Score'], ['shot', 'Shots & putts'], ['card', 'Scorecard']]
+  .filter(([p]) => shots || p !== 'shot').map(([p, label]) => `<a class="${p === on ? 'on' : ''}" href="#${p}/${id}${p === 'card' ? '' : '/' + n}">${label}</a>`).join('')}</div>`;

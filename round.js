@@ -2,7 +2,7 @@ import { all, get, save } from './db.js';
 import { teamScores, setTeam, saveTeamHole, clearTeams, teamTotal } from './team.js';
 import { tracked, shotScreen } from './shots.js';
 export { shotScreen };
-import { shortNames, teeName, esc, handicap, strokes, points, tee, totals } from './golf.js';
+import { switcher, shortNames, teeName, esc, handicap, strokes, points, tee, totals } from './golf.js';
 
 const main = document.querySelector('main');
 const holes = [...Array(18).keys()];
@@ -19,10 +19,10 @@ export async function history() {
 }
 
 export async function setup() {
-  const [courses, players] = [await all('courses'), await all('players')];
+  const [courses, players] = [await all('courses'), (await all('players')).sort((a, b) => !!b.me - !!a.me)];
   const teeSelect = (n, same) => `<select name="${n}">${same ? '<option value="">Same as above</option>' : ''}<option value="white">White</option><option value="yellow">Yellow</option><option value="red">Green</option></select>`;
-  const row = (p, i) => `<div class="card"><label class="check"><input type="checkbox" name="in" value="${i}">
-    ${p ? esc(p.name) : 'Guest'}</label>${p ? '' : '<label>Guest name<input name="guest"></label>'}
+  const row = (p, i) => `<div class="card">${p?.me ? `<input type="hidden" name="in" value="${i}"><b>✓ ${esc(p.name)} (you)</b>` : `<label class="check"><input type="checkbox" name="in" value="${i}">
+    ${p ? esc(p.name) : 'Guest'}</label>`}${p ? '' : '<label>Guest name<input name="guest"></label>'}
     <label class="half">Tee${teeSelect('tee' + i, true)}</label>
     <label class="half">Playing Hcp<input type="number" name="ph${i}" min="-10" max="54" value="${esc(p?.ph)}"></label></div>`;
   main.innerHTML = `<form><div class="card"><label>Round title (optional)<input name="title" maxlength="60" placeholder="e.g. January Monthly Medal"></label><label>Course<select name="course">${courses.map(c =>
@@ -61,15 +61,15 @@ export async function play(id, at) {
   const { k: mine } = await tracked(r);
   const draw = () => {
     const i = seq[n];
-    main.innerHTML = `<h2>Hole ${i + 1}</h2><div class="dots">${seq.map((h, j) => `<i class="${j === n ? 'now' : r.players.every(p => p.scores[h] !== null) ? 'done' : ''}"></i>`).join('')}</div>` + r.players.map((p, k) => {
+    main.innerHTML = switcher(r.id, n, 'play', mine >= 0) + `<h2>Hole ${i + 1}</h2><div class="dots">${seq.map((h, j) => `<i class="${j === n ? 'now' : r.players.every(p => p.scores[h] !== null) ? 'done' : ''}"></i>`).join('')}</div>` + r.players.map((p, k) => {
       const t = tee(r.course, p.tee), s = strokes(p.ph, t.si[i]), g = p.scores[i];
       return `<div class="card"><span><b>${esc(shortNames(r.players)[k])}</b><br><small>Par ${t.par[i]} · ${t.yards[i]} yds · SI ${t.si[i]} · shots ${s}</small></span>
         <span>${totals(r.course, p, holes).pts} pts</span><div class="score">
         <button data-k="${k}" data-d="-1">−</button><output>${g === null ? '–' : g || 'P/U'}</output>
         <button data-k="${k}" data-d="1">+</button><button data-k="${k}" data-d="0">Pick up</button>
         <small>${g === null ? '' : points(g, t.par[i], s) + ' pts'}</small></div></div>`;
-    }).join('') + (teamScores(r.id) ? `<label class="card">Team score, hole ${i + 1}<input id="team" type="number" step="any" value="${esc(teamScores(r.id)[i])}"></label>` : '') + `${mine >= 0 ? `<a class="card" href="#shot/${r.id}/${n}">Record shots and putts ›</a>` : ''}<p class="bar"><button id="prev" ${n ? '' : 'disabled'}>‹ Prev</button>
-      <a href="#card/${r.id}">Scorecard</a><button id="next">${n < 17 ? 'Next ›' : 'Finish'}</button></p>`;
+    }).join('') + (teamScores(r.id) ? `<label class="card">Team score, hole ${i + 1}<input id="team" type="number" step="any" value="${esc(teamScores(r.id)[i])}"></label>` : '') + `<p class="bar"><button id="prev" ${n ? '' : 'disabled'}>‹ Prev</button>
+      <button id="next">${n < 17 ? 'Next ›' : 'Finish'}</button></p>`;
     main.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
       const p = r.players[b.dataset.k], d = Number(b.dataset.d), par = tee(r.course, p.tee).par[i];
       p.scores[i] = !d ? 0 : p.scores[i] ? Math.max(1, p.scores[i] + d) : par;
@@ -99,12 +99,13 @@ export async function card(id) {
       const t = tee(r.course, p.tee), g = p.scores[i];
       return `<td>${g === null ? '' : `<i class="s ${mark(g, t.par[i])}">${g || '–'}</i> <sup>${points(g, t.par[i], strokes(p.ph, t.si[i]))}</sup>`}</td>`;
     }).join('')}${team ? `<td><input type="number" step="any" data-h="${i}" aria-label="Team score hole ${i + 1}" value="${esc(team[i])}"></td>` : ''}</tr>`;
-  main.innerHTML = `${r.title ? `<h2>${esc(r.title)}</h2>` : ''}<p>${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<br>${r.players.map((p, k) =>
+  const next = Math.max(0, seq.findIndex(i => r.players.some(p => p.scores[i] === null))), { k: mine } = await tracked(r);
+  main.innerHTML = (r.status === 'done' ? '' : switcher(r.id, next, 'card', mine >= 0)) + `${r.title ? `<h2>${esc(r.title)}</h2>` : ''}<p>${esc(r.course.name)} · ${new Date(r.date).toLocaleDateString('en-GB')}<br>${r.players.map((p, k) =>
     `${esc(names[k])}: ${teeName(p.tee)} tees, PH ${p.ph}${p.manual ? ' (manual)' : ''}`).join('<br>')}</p>
-    <table class="sc holes"><tr><th>Hole</th><th>Par</th><th>SI</th>${names.map(n => `<th>${esc(n)}</th>`).join('')}${team ? '<th>Team</th>' : ''}</tr>
+    <table class="sc holes"><colgroup><col span="3">${names.map((_, k) => `<col class="c${k % 4}">`).join('')}</colgroup><tr><th>Hole</th><th>Par</th><th>SI</th>${names.map(n => `<th>${esc(n)}</th>`).join('')}${team ? '<th>Team</th>' : ''}</tr>
     ${holes.slice(0, 9).map(row).join('')}${line('Out', holes.slice(0, 9), 'gross')}${line('Out pts', holes.slice(0, 9), 'pts', 'out')}
     ${holes.slice(9).map(row).join('')}${line('In', holes.slice(9), 'gross')}${line('In pts', holes.slice(9), 'pts', 'in')}
-    ${line(`Gross (par ${sum(first.par)})`, holes, 'gross')}${line('Nett', holes, 'nett')}${line('Total pts', holes, 'pts', 'all')}<tr class="sub"><th colspan="3">Putts</th>${r.players.map(p => `<td>${p.putts?.some(x => x !== null) ? sum(p.putts.map(Number)) : ''}</td>`).join('')}${team ? '<td></td>' : ''}</tr></table>
+    ${line('Gross', holes, 'gross')}${line('Nett', holes, 'nett')}${line('Total pts', holes, 'pts', 'all')}<tr class="sub"><th colspan="3">Putts</th>${r.players.map(p => `<td>${p.putts?.some(x => x !== null) ? sum(p.putts.map(Number)) : ''}</td>`).join('')}${team ? '<td></td>' : ''}</tr></table>
     <p><small>Small figures are Stableford points. Par and SI shown for ${esc(names[0])}’s tee. Tap a hole number to edit.</small></p>
     <button id="name">Edit title</button> <button id="tm">${team ? 'Remove' : 'Add'} team score</button> <button id="del">Delete round</button>`;
   const parts = { out: holes.slice(0, 9), in: holes.slice(9), all: holes };

@@ -46,4 +46,12 @@ table.sc{width:100%;border-collapse:collapse;background:#fff;text-align:center}
 header{position:sticky;top:0;z-index:5;gap:10px;box-shadow:0 2px 8px #0003}header h1{flex:1;text-align:center}header a{color:#fff;text-decoration:none;font-size:18px}
 .hero{display:block;text-align:center;padding:44px 16px;margin-bottom:12px;border-radius:22px;background:linear-gradient(135deg,#0f4d30,#2a9d63);color:#fff;font-size:22px;font-weight:700;text-decoration:none;box-shadow:0 8px 20px #0f4d3040}
 a.card:active,.hero:active,button:active{transform:scale(.97)}button,.card,.hero{transition:transform .1s}
-main>*{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.seg{position:sticky;top:48px;z-index:4;display:flex;background:#fff;border-radius:24px;padding:4px;margin-bottom:10px;box-shadow:0 2px 8px #0b3d2630}
+.seg a{flex:1;text-align:center;padding:11px 0;border-radius:20px;text-decoration:none;color:var(--g);font-weight:600;font-size:14px}.seg a.on{background:var(--g);color:#fff}
+#shots,#putts{scroll-margin-top:110px}
+input[name=toGo],input[name=dist]{width:6.5em}
+.mini{width:100%}.mini .chips span{padding:9px 10px;font-size:13px}
+.mini label:has([name=end]:not([value=Trees],[value=Water],[value="Out of bounds"],[value=Other])){display:none}
+.sc.holes tr:not(.sub)>:nth-child(-n+3){padding-left:3px;padding-right:3px;font-size:13px}
+.sc .sub{background:#0f4d301f}
+col.c0{background:#e6f1fd}col.c1{background:#fdf3da}col.c2{background:#e9f6e6}col.c3{background:#f3ebfb}
